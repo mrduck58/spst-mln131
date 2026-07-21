@@ -66,7 +66,11 @@ const IMG_EXTS = ['png', 'jpg', 'jpeg', 'webp'];
 window.__imgFallback = function (img) {
   const i = (+img.dataset.i || 0) + 1;
   if (i < IMG_EXTS.length) { img.dataset.i = i; img.src = img.dataset.base + '.' + IMG_EXTS[i]; }
-  else img.remove();
+  else {
+    img.style.display = 'none';
+    const ph = img.parentElement ? img.parentElement.querySelector('.ph-fallback') : null;
+    if (ph) ph.style.display = 'grid';
+  }
 };
 function imgTag(base, alt) {
   return `<img src="${base}.${IMG_EXTS[0]}" data-base="${base}" data-i="0" alt="${alt}" onerror="__imgFallback(this)">`;
@@ -81,7 +85,7 @@ function portraitHtml(personId, size = 'big') {
 function photoHtml(img, caption) {
   return `<div class="photo-frame">
       ${imgTag(IMG + img, caption)}
-      <div class="ph">[ẢNH TƯ LIỆU:<br>${caption}]</div>
+      <div class="ph-fallback" style="display:none;">${caption}</div>
     </div>
     <div class="photo-cap">${caption}</div>`;
 }
