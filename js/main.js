@@ -185,7 +185,7 @@ function docHtml(d) {
 }
 
 function startCase(c) {
-  cst = { correct: 0, total: 0, step: 0, sel: new Set(), sort: {}, picks: {} };
+  cst = { correct: 0, total: 0, step: 0, sel: new Set(), sort: {}, picks: {}, finished: false };
   const villain = c.type === 'boss' ? person(c.villain) : null;
   $('play-stage').innerHTML = `
     <div class="dossier">
@@ -216,6 +216,7 @@ function runStep(c, idx) {
 }
 
 function advance(c) {
+  if (cst && cst.finished) return;
   if (cst.step + 1 < c.steps.length) runStep(c, cst.step + 1);
   else finishCase(c);
 }
@@ -264,7 +265,7 @@ function gradeClueStep(c, step) {
   $('step-after').innerHTML = `
     <div class="field-explain ${allRight ? '' : 'bad'}"><b>${allRight ? '✔ Chính xác' : '◐ Chưa trọn vẹn'}.</b> ${step.explain}</div>
     <div class="enc-actions"><button class="btn btn-primary" id="step-next">Tiếp ▸</button></div>`;
-  $('step-next').addEventListener('click', () => advance(c));
+  $('step-next').addEventListener('click', (e) => { e.target.disabled = true; advance(c); });
 }
 
 // ---------- bước KÉO-THẢ PHÂN LOẠI ----------
@@ -321,7 +322,7 @@ function gradeSortStep(c, step) {
   $('step-after').innerHTML = `
     <div class="field-explain ${hit === step.items.length ? '' : 'bad'}"><b>${hit}/${step.items.length} đúng.</b> ${step.explain}</div>
     <div class="enc-actions"><button class="btn btn-primary" id="step-next">Tiếp ▸</button></div>`;
-  $('step-next').addEventListener('click', () => advance(c));
+  $('step-next').addEventListener('click', (e) => { e.target.disabled = true; advance(c); });
 }
 
 // ---------- bước PHÂN TÍCH (trắc nghiệm) ----------
@@ -370,7 +371,7 @@ function gradeAnalysisStep(c, step) {
   cst.correct += hit; cst.total += step.fields.length;
   $('confirm').classList.add('stamped'); $('confirm').textContent = '⊛ ĐÃ ĐÓNG DẤU'; $('confirm').disabled = true;
   $('step-after').innerHTML = `<div class="enc-actions"><button class="btn btn-primary" id="step-next">${cst.step + 1 < c.steps.length ? 'Tiếp ▸' : 'Xem kết quả ▸'}</button></div>`;
-  $('step-next').addEventListener('click', () => advance(c));
+  $('step-next').addEventListener('click', (e) => { e.target.disabled = true; advance(c); });
 }
 
 // ---------- bước PHẢN BÁC (trùm) ----------
@@ -402,6 +403,8 @@ function renderRefuteStep(c, step) {
 }
 
 function gradeBoss(c, step) {
+  if (cst && cst.finished) return;
+  if (cst) cst.finished = true;
   cst.locked = true; sfx.card();
   let refuted = 0;
   const orbs = document.querySelectorAll('#boss-orbs .orb');
@@ -453,6 +456,8 @@ function gradeBoss(c, step) {
 
 // ---------- chốt hồ sơ thường ----------
 function finishCase(c) {
+  if (cst && cst.finished) return;
+  if (cst) cst.finished = true;
   const ratio = cst.total ? cst.correct / cst.total : 0;
   const grade = ratio >= 0.99 ? 'good' : ratio >= 0.5 ? 'mid' : 'bad';
   const out = c.outcomes[grade];
