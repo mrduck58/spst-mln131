@@ -52,7 +52,9 @@ function showScreen(name) {
   window.scrollTo(0, 0);
 }
 function openModal(html) {
-  $('modal-box').innerHTML = html;
+  $('modal-box').innerHTML = `
+    <button class="modal-close-btn" data-close title="Đóng modal">✕</button>
+    <div class="modal-body">${html}</div>`;
   $('modal-backdrop').hidden = false;
   $('modal-box').querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', closeModal));
 }
@@ -60,7 +62,7 @@ function closeModal() { $('modal-backdrop').hidden = true; }
 
 // ---------- helpers ảnh ----------
 // Thử lần lượt nhiều đuôi file (.jpg, .png, .jpeg, .webp); hết thì hiện khung giữ chỗ.
-const IMG_EXTS = ['jpg', 'png', 'jpeg', 'webp'];
+const IMG_EXTS = ['png', 'jpg', 'jpeg', 'webp'];
 window.__imgFallback = function (img) {
   const i = (+img.dataset.i || 0) + 1;
   if (i < IMG_EXTS.length) { img.dataset.i = i; img.src = img.dataset.base + '.' + IMG_EXTS[i]; }
@@ -239,7 +241,7 @@ function docHtml(d) {
 }
 
 function startCase(c) {
-  cst = { correct: 0, total: 0, step: 0, sel: new Set(), sort: {}, picks: {} };
+  cst = { correct: 0, total: 0, step: 0, sel: new Set(), sort: {}, picks: {}, finished: false };
   const villain = c.type === 'boss' ? person(c.villain) : null;
   $('play-stage').innerHTML = `
     <div class="dossier">
@@ -270,6 +272,7 @@ function runStep(c, idx) {
 }
 
 function advance(c) {
+  if (cst && cst.finished) return;
   if (cst.step + 1 < c.steps.length) runStep(c, cst.step + 1);
   else finishCase(c);
 }
@@ -318,7 +321,7 @@ function gradeClueStep(c, step) {
   $('step-after').innerHTML = `
     <div class="field-explain ${allRight ? '' : 'bad'}"><b>${allRight ? '✔ Chính xác' : '◐ Chưa trọn vẹn'}.</b> ${step.explain}</div>
     <div class="enc-actions"><button class="btn btn-primary" id="step-next">Tiếp ▸</button></div>`;
-  $('step-next').addEventListener('click', () => advance(c));
+  $('step-next').addEventListener('click', (e) => { e.target.disabled = true; advance(c); });
 }
 
 // ---------- bước KÉO-THẢ PHÂN LOẠI ----------
@@ -329,7 +332,7 @@ function renderSortStep(c, step) {
     <h3>▎Phân loại giai cấp▎</h3>
     <div class="sub">${step.prompt}</div>
     <div class="sort-pool" id="sort-pool">
-      ${step.items.map((it, i) => `<button class="sort-item" data-i="${i}">${it.name}</button>`).join('')}
+      ${step.items.map((it, i) => `<button class="sort-item" data-i="${i}"><span class="item-text">${it.name}</span><span class="sort-remove" title="Trả về hàng chờ">✕</span></button>`).join('')}
     </div>
     <div class="sort-bins">
       ${step.bins.map(b => `<div class="sort-bin" data-bin="${b.id}"><div class="bin-label">${b.label}</div><div class="bin-drop"></div></div>`).join('')}
@@ -340,20 +343,62 @@ function renderSortStep(c, step) {
   let selected = null;
   const panel = $('step-panel');
   function refreshConfirm() { $('confirm').disabled = Object.keys(cst.sort).length < step.items.length; }
+
+  $('sort-pool').addEventListener('click', (e) => {
+    if (cst.locked || !selected) return;
+    const itemIdx = selected.dataset.i;
+    if (cst.sort[itemIdx]) {
+      delete cst.sort[itemIdx];
+      $('sort-pool').appendChild(selected);
+      selected.classList.remove('sel');
+      selected = null;
+      sfx.card();
+      refreshConfirm();
+    }
+  });
+
   panel.querySelectorAll('.sort-item').forEach(it => {
-    it.addEventListener('click', () => {
+    const removeBtn = it.querySelector('.sort-remove');
+    if (removeBtn) {
+      removeBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (cst.locked) return;
+        const itemIdx = it.dataset.i;
+        if (cst.sort[itemIdx]) {
+          delete cst.sort[itemIdx];
+          $('sort-pool').appendChild(it);
+          it.classList.remove('sel');
+          if (selected === it) selected = null;
+          sfx.card();
+          refreshConfirm();
+        }
+      });
+    }
+
+    it.addEventListener('click', (e) => {
+      e.stopPropagation();
       if (cst.locked) return;
-      panel.querySelectorAll('.sort-item').forEach(x => x.classList.remove('sel'));
-      selected = it; it.classList.add('sel'); sfx.click();
+      if (selected === it) {
+        it.classList.remove('sel');
+        selected = null;
+      } else {
+        panel.querySelectorAll('.sort-item').forEach(x => x.classList.remove('sel'));
+        selected = it;
+        it.classList.add('sel');
+        sfx.click();
+      }
     });
   });
+
   panel.querySelectorAll('.sort-bin').forEach(bin => {
     bin.addEventListener('click', () => {
       if (cst.locked || !selected) return;
       cst.sort[selected.dataset.i] = bin.dataset.bin;
       bin.querySelector('.bin-drop').appendChild(selected);
-      selected.classList.remove('sel'); selected = null;
-      sfx.card(); refreshConfirm();
+      selected.classList.remove('sel');
+      selected = null;
+      sfx.card();
+      refreshConfirm();
     });
   });
   $('confirm').addEventListener('click', () => gradeSortStep(c, step));
@@ -375,7 +420,7 @@ function gradeSortStep(c, step) {
   $('step-after').innerHTML = `
     <div class="field-explain ${hit === step.items.length ? '' : 'bad'}"><b>${hit}/${step.items.length} đúng.</b> ${step.explain}</div>
     <div class="enc-actions"><button class="btn btn-primary" id="step-next">Tiếp ▸</button></div>`;
-  $('step-next').addEventListener('click', () => advance(c));
+  $('step-next').addEventListener('click', (e) => { e.target.disabled = true; advance(c); });
 }
 
 // ---------- bước PHÂN TÍCH (trắc nghiệm) ----------
@@ -424,7 +469,7 @@ function gradeAnalysisStep(c, step) {
   cst.correct += hit; cst.total += step.fields.length;
   $('confirm').classList.add('stamped'); $('confirm').textContent = '⊛ ĐÃ ĐÓNG DẤU'; $('confirm').disabled = true;
   $('step-after').innerHTML = `<div class="enc-actions"><button class="btn btn-primary" id="step-next">${cst.step + 1 < c.steps.length ? 'Tiếp ▸' : 'Xem kết quả ▸'}</button></div>`;
-  $('step-next').addEventListener('click', () => advance(c));
+  $('step-next').addEventListener('click', (e) => { e.target.disabled = true; advance(c); });
 }
 
 // ---------- bước PHẢN BÁC (trùm) ----------
@@ -456,6 +501,8 @@ function renderRefuteStep(c, step) {
 }
 
 function gradeBoss(c, step) {
+  if (cst && cst.finished) return;
+  if (cst) cst.finished = true;
   cst.locked = true; sfx.card();
   let refuted = 0;
   const orbs = document.querySelectorAll('#boss-orbs .orb');
@@ -480,6 +527,7 @@ function gradeBoss(c, step) {
   verdict.className = `verdict ${won ? 'good' : ''}`;
   if (won) {
     game.bossWon[currentTap.id] = true;
+    game.results[current] = 'good';
     game.uytin = Math.min(100, game.uytin + c.uytinWin);
     save(); sfx.win(); confetti(160);
     verdict.innerHTML = `
@@ -507,6 +555,8 @@ function gradeBoss(c, step) {
 
 // ---------- chốt hồ sơ thường ----------
 function finishCase(c) {
+  if (cst && cst.finished) return;
+  if (cst) cst.finished = true;
   const ratio = cst.total ? cst.correct / cst.total : 0;
   const grade = ratio >= 0.99 ? 'good' : ratio >= 0.5 ? 'mid' : 'bad';
   const out = c.outcomes[grade];
@@ -537,15 +587,21 @@ function finishCase(c) {
   $('v-next').addEventListener('click', afterCase);
 }
 
-function nextLabel() {
+function getNextCase() {
+  if (!ORDER || !current) return null;
   const i = ORDER.indexOf(current);
-  if (i < ORDER.length - 1 && isUnlocked(ORDER[i + 1])) return 'Hồ sơ tiếp theo ▸';
-  return 'Về bàn hồ sơ ▸';
+  if (i < 0 || i >= ORDER.length - 1) return null;
+  const next = ORDER[i + 1];
+  return isUnlocked(next) ? next : null;
+}
+
+function nextLabel() {
+  const next = getNextCase();
+  return next ? 'Hồ sơ tiếp theo ▸' : 'Về bàn hồ sơ ▸';
 }
 function afterCase() {
-  const i = ORDER.indexOf(current);
-  const next = ORDER[i + 1];
-  if (next && !game.results[next] && isUnlocked(next)) openCase(next);
+  const next = getNextCase();
+  if (next) openCase(next);
   else gotoCases();
 }
 
