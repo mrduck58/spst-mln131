@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Hồ Sơ Mật — MLN131</title>
+<meta name="description" content="Game điều tra lý luận: vào vai cán bộ phân tích của Đông Dương Quốc, chẩn đoán các hồ sơ vụ việc bằng lý luận Chủ nghĩa xã hội khoa học.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='12' fill='%23A81E22'/><rect x='22' y='30' width='56' height='44' rx='4' fill='%23E7DEC9'/><rect x='22' y='24' width='26' height='10' rx='3' fill='%23E7DEC9'/><path d='M50 40 l4 8 9 1.2-6.5 6.3 1.5 9-8-4.3-8 4.3 1.5-9L37 49.2l9-1.2z' fill='%23A81E22'/></svg>">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<div id="fx-canvas-wrap"><canvas id="fx-canvas" aria-hidden="true"></canvas></div>
+
+<!-- ======= START ======= -->
+<main id="screen-start" class="screen active">
+  <div class="paper-grain"></div>
+  <div class="start-inner">
+    <div class="start-eyebrow">Sản phẩm học tập · Chủ nghĩa xã hội khoa học · MLN131</div>
+    <div class="stamp-wrap"><h1 class="game-title">HỒ SƠ MẬT</h1><span class="stamp-tag">TỐI MẬT</span></div>
+    <p class="start-sub">Đông Dương Quốc · Ban Phân Tích</p>
+    <p class="start-pitch">
+      Bạn là cán bộ phân tích trẻ giữa thời kỳ quá độ. Mỗi hồ sơ đến tay là một mảnh vận mệnh đất nước —
+      hãy <b>đọc, điều tra và chẩn đoán</b> bằng vũ khí lý luận, rồi gánh lấy hậu quả từ mỗi con dấu bạn đóng xuống.
+    </p>
+    <div class="start-buttons">
+      <button class="btn btn-primary" id="btn-play">MỞ HỒ SƠ ĐẦU TIÊN</button>
+      <button class="btn btn-outline" id="btn-notebook">Sổ tay lý luận</button>
+      <button class="btn btn-outline" id="btn-guide">Hướng dẫn</button>
+      <button class="btn btn-ghost" id="btn-reset" hidden>Xóa tiến trình, chơi lại</button>
+    </div>
+  </div>
+</main>
+
+<!-- ======= CASE SELECT ======= -->
+<main id="screen-cases" class="screen">
+  <div class="paper-grain"></div>
+  <header class="cases-head">
+    <button class="btn-back" id="btn-back-start">‹ Trang chính</button>
+    <div class="cases-title" id="tap-title">TẬP I — THỨC TỈNH</div>
+    <div class="cred-badge" id="cred-badge"></div>
+  </header>
+  <p class="cases-sub" id="tap-sub"></p>
+  <div class="folder-stack" id="folder-stack"><!-- render JS --></div>
+</main>
+
+<!-- ======= PLAY (desk) ======= -->
+<main id="screen-play" class="screen">
+  <div class="paper-grain"></div>
+  <header class="desk-head">
+    <button class="btn-back" id="btn-abort">‹ Cất hồ sơ</button>
+    <div class="desk-file-no" id="desk-file-no">HỒ SƠ #001</div>
+    <button class="btn-icon" id="btn-sound" title="Âm thanh">♪</button>
+  </header>
+  <div id="play-stage"><!-- render JS: brief dialog -> dossier --></div>
+</main>
+
+<!-- ======= MODAL ======= -->
+<div class="modal-backdrop" id="modal-backdrop" hidden>
+  <div class="modal" id="modal-box" role="dialog" aria-modal="true"></div>
+</div>
+
+<div class="toast" id="toast" hidden></div>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
