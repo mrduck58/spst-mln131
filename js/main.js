@@ -1,24 +1,31 @@
 // ============================================================
 // main.js — HỒ SƠ MẬT: engine điều tra & phân tích hồ sơ
 // ============================================================
-import { TAP1, CASES } from './data/cases.js';
+import { TAP1, TAP2, TAP3, TAP4, TAP5, TAP6, TAP7, CASES } from './data/cases.js';
 import { person } from './data/people.js';
 import { sfx, playBgm, stopBgm, isEnabled, setEnabled } from './audio.js';
 import { confetti, toast, floatScore } from './effects.js';
 
 const $ = (id) => document.getElementById(id);
 const IMG = 'assets/img/';
-const ORDER = [...TAP1.cases, TAP1.boss];
+const TAPS = [TAP1, TAP2, TAP3, TAP4, TAP5, TAP6, TAP7];
 
 // ---------- trạng thái ----------
 const game = {
   uytin: 50,
   results: {},     // caseId -> 'good' | 'mid' | 'bad'
-  bossWon: false,
+  bossWon: {},     // tapId -> true
 };
-let current = null;   // caseId đang chơi
+let current = null;      // caseId đang chơi
+let currentTap = null;   // tập đang chơi
+let ORDER = [];          // [...currentTap.cases, currentTap.boss]
 let picks = {};       // fieldIndex -> optionIndex
 let stamped = false;
+
+function setTap(tap) {
+  currentTap = tap;
+  ORDER = [...tap.cases, tap.boss];
+}
 
 // ---------- lưu / khôi phục ----------
 const KEY = 'hsm-save';
@@ -31,7 +38,7 @@ function load() {
     if (!s) return false;
     game.uytin = s.uytin ?? 50;
     game.results = s.results || {};
-    game.bossWon = s.bossWon || false;
+    game.bossWon = (s.bossWon && typeof s.bossWon === 'object') ? s.bossWon : {};
     return true;
   } catch (e) { return false; }
 }
@@ -78,19 +85,66 @@ function photoHtml(img, caption) {
 }
 
 // ============================================================
+// MÀN HÌNH CHỌN TẬP
+// ============================================================
+function tapUnlocked(i) {
+  if (i === 0) return true;
+  return !!game.bossWon[TAPS[i - 1].id];
+}
+
+function gotoTaps() {
+  current = null;
+  currentTap = null;
+  $('taps-cred-badge').innerHTML = `Uy tín: <b>${Math.round(game.uytin)}</b>/100`;
+  const stack = $('tap-stack');
+  stack.innerHTML = '';
+  TAPS.forEach((tap, i) => {
+    const unlocked = tapUnlocked(i);
+    const done = !!game.bossWon[tap.id];
+    const el = document.createElement('div');
+    el.className = `folder ${!unlocked ? 'locked' : ''} ${done ? 'done' : ''}`;
+    el.innerHTML = `
+      <div class="f-stampmark">${done ? '🗂' : unlocked ? '📁' : '🔒'}</div>
+      <div>
+        <div class="f-no">HỒ SƠ TẬP ${i + 1}</div>
+        <div class="f-title">${unlocked ? tap.name : '████████████'}</div>
+        <div class="f-concept">${unlocked ? tap.sub : 'Chưa được phép truy cập'}</div>
+      </div>
+      <div class="f-status">${!unlocked ? '🔒 KHÓA' : done ? '✔ HOÀN THÀNH' : 'SẴN SÀNG'}</div>`;
+    if (unlocked) el.addEventListener('click', () => { sfx.click(); openTap(tap); });
+    else el.addEventListener('click', () => toast('🔒 Hoàn thành tập trước để mở khóa tập này.'));
+    stack.appendChild(el);
+  });
+  showScreen('taps');
+  playBgm('menu');
+}
+
+function openTap(tap) {
+  setTap(tap);
+  const started = tap.cases.some(c => game.results[c]) || game.bossWon[tap.id];
+  if (!started) {
+    showScreen('play');
+    playBgm('battle');
+    $('desk-file-no').textContent = tap.name;
+    runBrief({ brief: tap.intro }, () => { save(); gotoCases(); });
+  } else {
+    gotoCases();
+  }
+}
+
+// ============================================================
 // MÀN HÌNH CHỌN HỒ SƠ
 // ============================================================
 function isUnlocked(id) {
   const i = ORDER.indexOf(id);
   if (i === 0) return true;
-  if (id === TAP1.boss) return TAP1.cases.every(c => game.results[c]);
+  if (id === currentTap.boss) return currentTap.cases.every(c => game.results[c]);
   return !!game.results[ORDER[i - 1]];
 }
 
 function gotoCases() {
-  $('tap-title').textContent = TAP1.name;
-  $('tap-sub').textContent = TAP1.sub;
-  const doneCount = Object.keys(game.results).length + (game.bossWon ? 0 : 0);
+  $('tap-title').textContent = currentTap.name;
+  $('tap-sub').textContent = currentTap.sub;
   $('cred-badge').innerHTML = `Uy tín: <b>${Math.round(game.uytin)}</b>/100`;
 
   const stack = $('folder-stack');
@@ -98,7 +152,7 @@ function gotoCases() {
   ORDER.forEach(id => {
     const c = CASES[id];
     const unlocked = isUnlocked(id);
-    const grade = id === TAP1.boss ? (game.bossWon ? 'good' : null) : game.results[id];
+    const grade = id === currentTap.boss ? (game.bossWon[currentTap.id] ? 'good' : null) : game.results[id];
     const done = !!grade;
     const isBoss = c.type === 'boss';
 
@@ -425,7 +479,7 @@ function gradeBoss(c, step) {
   const verdict = document.createElement('div');
   verdict.className = `verdict ${won ? 'good' : ''}`;
   if (won) {
-    game.bossWon = true;
+    game.bossWon[currentTap.id] = true;
     game.uytin = Math.min(100, game.uytin + c.uytinWin);
     save(); sfx.win(); confetti(160);
     verdict.innerHTML = `
@@ -434,7 +488,7 @@ function gradeBoss(c, step) {
       <div class="v-delta"><span class="delta up">Uy tín cán bộ +${c.uytinWin}</span></div>
       <div class="v-actions">
         <button class="btn btn-outline" id="v-note">Đọc ghi chú lý luận</button>
-        <button class="btn btn-primary" id="v-next">HOÀN THÀNH TẬP I ▸</button>
+        <button class="btn btn-primary" id="v-next">HOÀN THÀNH ${currentTap.name} ▸</button>
       </div>`;
   } else {
     game.uytin = Math.max(0, game.uytin - 10);
@@ -496,7 +550,7 @@ function afterCase() {
 }
 
 function finishTap() {
-  const d = TAP1.done;
+  const d = currentTap.done;
   confetti(200);
   setTimeout(() => confetti(160), 1000);
   openModal(`
@@ -504,8 +558,8 @@ function finishTap() {
     <div class="big-stamp">HOÀN TẤT</div>
     <p style="text-align:center">${d.text}</p>
     <p style="text-align:center" class="m-sub">${d.next}</p>
-    <div class="m-actions"><button class="btn btn-primary" data-close id="done-ok">Về bàn hồ sơ</button></div>`);
-  $('done-ok').addEventListener('click', gotoCases);
+    <div class="m-actions"><button class="btn btn-primary" data-close id="done-ok">Chọn tập tiếp theo</button></div>`);
+  $('done-ok').addEventListener('click', gotoTaps);
 }
 
 // ============================================================
@@ -524,8 +578,12 @@ function showNote(c) {
 }
 
 function openNotebook() {
-  const unlocked = ORDER.filter(id => id === TAP1.boss ? game.bossWon : game.results[id]);
-  const total = ORDER.length;
+  const entries = [];
+  TAPS.forEach(tap => [...tap.cases, tap.boss].forEach(id => entries.push({ id, tapId: tap.id })));
+  const unlocked = entries
+    .filter(({ id, tapId }) => CASES[id].type === 'boss' ? game.bossWon[tapId] : game.results[id])
+    .map(({ id }) => id);
+  const total = entries.length;
   let body;
   if (!unlocked.length) {
     body = `<div class="nb-locked">Sổ tay còn trống.<br>Hoàn thành các hồ sơ để ghi lại tri thức lý luận.</div>`;
@@ -567,12 +625,8 @@ function updateStartButtons() {
 }
 
 function startPlay() {
-  if (hasSave()) { load(); gotoCases(); return; }
-  // lần đầu: intro của tập rồi tới cases
-  showScreen('play');
-  $('desk-file-no').textContent = TAP1.name;
-  playBgm('battle');
-  runBrief({ brief: TAP1.intro }, () => { save(); gotoCases(); });
+  if (hasSave()) load();
+  gotoTaps();
 }
 
 function init() {
@@ -587,12 +641,13 @@ function init() {
       <div class="m-actions"><button class="btn btn-outline" data-close>Giữ lại</button>
       <button class="btn btn-primary" id="rs-ok">Xóa hết</button></div>`);
     $('rs-ok').addEventListener('click', () => {
-      wipe(); game.uytin = 50; game.results = {}; game.bossWon = false;
+      wipe(); game.uytin = 50; game.results = {}; game.bossWon = {};
       closeModal(); updateStartButtons(); toast('Đã xóa tiến trình.');
     });
   });
 
   $('btn-back-start').addEventListener('click', () => { showScreen('start'); playBgm('menu'); });
+  $('btn-back-taps').addEventListener('click', () => { sfx.click(); gotoTaps(); });
   $('btn-abort').addEventListener('click', () => {
     if (stamped) { gotoCases(); return; }
     gotoCases();
