@@ -30,7 +30,7 @@ function setTap(tap) {
 // ---------- lưu / khôi phục ----------
 const KEY = 'hsm-save';
 function save() {
-  try { localStorage.setItem(KEY, JSON.stringify(game)); } catch (e) {}
+  try { localStorage.setItem(KEY, JSON.stringify(game)); } catch (e) { }
 }
 function load() {
   try {
@@ -43,7 +43,7 @@ function load() {
   } catch (e) { return false; }
 }
 function hasSave() { try { return !!localStorage.getItem(KEY); } catch (e) { return false; } }
-function wipe() { try { localStorage.removeItem(KEY); } catch (e) {} }
+function wipe() { try { localStorage.removeItem(KEY); } catch (e) { } }
 
 // ---------- màn hình & modal ----------
 function showScreen(name) {
@@ -164,7 +164,7 @@ function gotoCases() {
 
     const status = !unlocked ? '🔒 KHÓA'
       : done ? (grade === 'good' ? '✔ HOÀN HẢO' : grade === 'mid' ? '◐ ĐẠT' : '✔ ĐÃ XỬ LÝ')
-      : (isBoss ? '⚠ ĐỐI CHẤT' : 'CHỜ XỬ LÝ');
+        : (isBoss ? '⚠ ĐỐI CHẤT' : 'CHỜ XỬ LÝ');
 
     const el = document.createElement('div');
     el.className = `folder ${!unlocked ? 'locked' : ''} ${done ? 'done' : ''} ${isBoss ? 'boss' : ''}`;
